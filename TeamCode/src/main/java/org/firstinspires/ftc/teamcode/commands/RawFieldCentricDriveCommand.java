@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.commands;
 
-import com.arcrobotics.ftclib.command.CommandBase;
-import com.arcrobotics.ftclib.gamepad.GamepadEx;
+import com.seattlesolvers.solverslib.command.CommandBase;
+import com.seattlesolvers.solverslib.gamepad.GamepadEx;
 import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;

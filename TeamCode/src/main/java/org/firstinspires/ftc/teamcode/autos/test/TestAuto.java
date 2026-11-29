@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.autos.test;
 
 import static com.pedropathing.api.Paths.line;
 
-import com.arcrobotics.ftclib.command.SequentialCommandGroup;
+import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;

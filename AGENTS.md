@@ -24,7 +24,7 @@ To keep context windows focused and token-efficient, detailed specifications are
 - **Team**: BioBuzz
 - **Season**: FTC 2026–2027 (BIOBUZZ presented by RTX)
 - **Control Hardware**: REV Control Hub + Expansion Hub, GoBilda Pinpoint Odometry Computer, Limelight 3A / Webcams, Blinkin LED Driver.
-- **Software Stack**: FTC Android SDK, FTCLib 2.1.1 (Command-Based), Pedro Pathing (Foresight algorithm).
+- **Software Stack**: FTC Android SDK, SolversLib 0.3.6 (Command-Based), Pedro Pathing (Foresight algorithm).
 
 ### Hardware Map Reference
 All hardware device names in code must match these exact strings configured on the Robot Controller:
@@ -106,6 +106,6 @@ All OpModes extend [`RobotOpMode`](TeamCode/src/main/java/org/firstinspires/ftc/
 1. **Discuss Before Implementing**: Present proposed changes, explain trade-offs, and get user confirmation before writing or modifying code.
 2. **Inherit from `RobotOpMode`**: Never use raw `LinearOpMode` or unmanaged loops.
 3. **Cache Hardware Writes**: Avoid sending redundant `setPower()` or `setPosition()` calls if values haven't changed.
-4. **FTCLib 2.1.1 Nesting Caveat**: Never nest a `CommandGroup` (such as `SequentialCommandGroup`) inside a `ParallelCommandGroup` in FTCLib 2.1.1 (known scheduler freeze/crash). Chain multiple trigger listeners instead.
+4. **Command Group Rules (SolversLib 0.3.6)**: Commands inside a `ParallelCommandGroup` cannot share required subsystems, and a command instance must not be reused across multiple groups. Chain multiple trigger listeners when parallel commands would contend on the same subsystem.
 5. **Keep `BaseTeleOp` Unified**: All shared mechanism bindings belong in [`BaseTeleOp`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/teleops/BaseTeleOp.java). Alliance-specific classes (`TeleOp1` for Blue, `TeleOp2` for Red) only override start poses, goals, and alliance colors.
 

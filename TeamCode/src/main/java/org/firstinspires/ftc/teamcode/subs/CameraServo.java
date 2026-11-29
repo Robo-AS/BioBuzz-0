@@ -1,6 +1,6 @@
 package org.firstinspires.ftc.teamcode.subs;
 
-import com.arcrobotics.ftclib.command.SubsystemBase;
+import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
@@ -15,22 +15,30 @@ public class CameraServo extends SubsystemBase {
 
     private final Servo servo; // null if "camera" isn't configured
     private double currentPosition = INIT_POS;
+    private double lastSentPosition = Double.NaN;
 
     public CameraServo(HardwareMap hardwareMap) {
         servo = hardwareMap.tryGet(Servo.class, "camera");
-        if (servo != null) servo.setPosition(currentPosition);
+        sendPosition(currentPosition);
     }
 
-    /** Every loop (after START too): keep commanding the position so it stays at INIT_POS. */
+    private void sendPosition(double pos) {
+        if (servo != null && pos != lastSentPosition) {
+            servo.setPosition(pos);
+            lastSentPosition = pos;
+        }
+    }
+
+    /** Every loop (after START too): only write if position changed. */
     @Override
     public void periodic() {
-        if (servo != null) servo.setPosition(currentPosition);
+        sendPosition(currentPosition);
     }
 
     /** Go to a position (0.0 - 1.0). */
     public void setPosition(double position) {
         currentPosition = Math.max(0.0, Math.min(1.0, position));
-        if (servo != null) servo.setPosition(currentPosition);
+        sendPosition(currentPosition);
     }
 
     /** Back to INIT_POS. */
