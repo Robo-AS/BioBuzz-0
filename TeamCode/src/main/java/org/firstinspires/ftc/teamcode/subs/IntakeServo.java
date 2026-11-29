@@ -10,7 +10,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class IntakeServo extends SubsystemBase {
 
     public static double POSITION_A = 0.0;
-    public static double POSITION_B = 0.6;
+    public static double POSITION_B = 0.2;
 
     private final Servo servo;
     private boolean atB = false;

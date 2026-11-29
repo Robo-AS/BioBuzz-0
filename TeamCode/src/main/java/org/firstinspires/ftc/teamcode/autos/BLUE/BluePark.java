@@ -26,7 +26,7 @@ public class BluePark extends RobotOpMode {
     public static double DRIVE_SPEED = 1;
     public static long FLYWHEEL_WAIT_MS = 2500; // Așteaptă 2.5 secunde ca flywheel-ul să ajungă la turație maximă
     public static long SHOOT_WAIT_MS = 2200;
-    public static double HOOD_POSITION = 0.47;
+    public static double HOOD_POSITION = 0.5;
     public static double FLYWHEEL_RPM = 3800;
 
     private FollowerSubsystem follower;
