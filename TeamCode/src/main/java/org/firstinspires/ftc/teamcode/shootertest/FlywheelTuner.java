@@ -10,11 +10,11 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
-import com.arcrobotics.ftclib.command.Command;
-import com.arcrobotics.ftclib.command.CommandScheduler;
-import com.arcrobotics.ftclib.command.InstantCommand;
-import com.arcrobotics.ftclib.gamepad.GamepadEx;
-import com.arcrobotics.ftclib.gamepad.GamepadKeys;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.CommandScheduler;
+import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.gamepad.GamepadEx;
+import com.seattlesolvers.solverslib.gamepad.GamepadKeys;
 
 import org.firstinspires.ftc.teamcode.subs.Intake;
 import org.firstinspires.ftc.teamcode.subs.ShooterSubsystem;
@@ -152,8 +152,8 @@ public class FlywheelTuner extends LinearOpMode {
         CommandScheduler.getInstance().reset();
         Intake intake = new Intake(hardwareMap);
         ShooterSubsystem shooter = new ShooterSubsystem(hardwareMap);
-        // ShooterSubsystem puts the flywheel in RUN_USING_ENCODER (hub speed control). The tuner runs its
-        // OWN PIDF, so switch it back, otherwise two speed controllers fight each other.
+        // FlywheelTuner runs its own standalone PIDF loop, so tell ShooterSubsystem.periodic() not to touch flywheel.
+        shooter.setExternalFlywheelControl(true);
         flywheel.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
         GamepadEx driver = new GamepadEx(gamepad1);
         Command intakeToggle = intake.intakeCommand();

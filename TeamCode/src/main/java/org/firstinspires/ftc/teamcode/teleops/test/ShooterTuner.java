@@ -3,16 +3,14 @@ package org.firstinspires.ftc.teamcode.teleops.test;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.ValueProvider;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
-import com.arcrobotics.ftclib.command.Command;
-import com.arcrobotics.ftclib.command.InstantCommand;
-import com.arcrobotics.ftclib.command.RunCommand;
-import com.arcrobotics.ftclib.command.button.Trigger;
-import com.arcrobotics.ftclib.gamepad.GamepadKeys;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.command.RunCommand;
+import com.seattlesolvers.solverslib.command.button.Trigger;
+import com.seattlesolvers.solverslib.gamepad.GamepadKeys;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.teamcode.subs.BlockerServo;
 import org.firstinspires.ftc.teamcode.subs.FlywheelPIDF;
@@ -93,12 +91,8 @@ public class ShooterTuner extends BaseTeleOp {
     private ShooterSubsystem shooter;
     private HoodServo hood;
     private BlockerServo blocker;
-    private DcMotorEx flywheel;
-    private VoltageSensor battery;
-    private final FlywheelPIDF pidf = new FlywheelPIDF();
 
     private double distance = 0, actualRpm = 0, power = 0, voltage = 12;
-    private long lastVoltageNs = 0;
     private final List<double[]> savedBack = new ArrayList<>();
     private final List<double[]> savedFront = new ArrayList<>();
     private boolean frontSide = false;
@@ -110,12 +104,7 @@ public class ShooterTuner extends BaseTeleOp {
         this.hood = super.hood;
         blocker = blockerServo;
         blocker.blocked();
-        flywheel = hardwareMap.get(DcMotorEx.class, ShooterSubsystem.FLYWHEEL_NAME);
-        // ShooterSubsystem sets RUN_USING_ENCODER (hub speed control). We run our own PIDF -> switch back.
-        flywheel.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
-        flywheel.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
-        battery = hardwareMap.voltageSensor.iterator().next();
-        voltage = battery.getVoltage();
+        voltage = shooter.getBatteryVoltage();
 
         flywheelOn = false;
         useTable = false;
@@ -129,7 +118,7 @@ public class ShooterTuner extends BaseTeleOp {
                 .whenInactive(new InstantCommand(() -> transferOn = false));
 
         driver.getGamepadButton(GamepadKeys.Button.Y)
-                .whenPressed(new InstantCommand(() -> { flywheelOn = !flywheelOn; pidf.reset(); }));
+                .whenPressed(new InstantCommand(() -> { flywheelOn = !flywheelOn; shooter.resetPidf(); }));
         driver.getGamepadButton(GamepadKeys.Button.LEFT_BUMPER)
                 .whenPressed(new InstantCommand(shooter::toggleFeeder, shooter));
         driver.getGamepadButton(GamepadKeys.Button.B)
@@ -186,12 +175,12 @@ public class ShooterTuner extends BaseTeleOp {
         }
         if (Math.abs(hood.getPosition() - hoodPos) > 1e-4) hood.setPosition(hoodPos);
 
-        long now = System.nanoTime();
-        if (now - lastVoltageNs > 250_000_000L) { voltage = battery.getVoltage(); lastVoltageNs = now; }
-
-        actualRpm = FlywheelPIDF.ticksPerSecToRpm(flywheel.getVelocity());
-        power = pidf.update(flywheelOn, targetRpm, actualRpm, voltage);
-        flywheel.setPower(power);
+        // Let ShooterSubsystem.periodic() own the flywheel motor so it never fights the tuner.
+        shooter.setTargetRpm(targetRpm);
+        shooter.setFlywheel(flywheelOn);
+        actualRpm = shooter.getActualRpm();
+        power = shooter.getFlywheelPower();
+        voltage = shooter.getBatteryVoltage();
     }
 
     private void saveShot() {
@@ -244,7 +233,7 @@ public class ShooterTuner extends BaseTeleOp {
 
     private void registerDashboardConfig() {
         FtcDashboard dash = FtcDashboard.getInstance();
-        addVar(dash, "flywheelOn", () -> flywheelOn, v -> { flywheelOn = v; pidf.reset(); });
+        addVar(dash, "flywheelOn", () -> flywheelOn, v -> { flywheelOn = v; shooter.resetPidf(); });
         addVar(dash, "useTable", () -> useTable, v -> useTable = v);
         addVar(dash, "transferOn", () -> transferOn, v -> transferOn = v);
         addVar(dash, "targetRpm", () -> targetRpm, v -> targetRpm = Math.max(0, v));

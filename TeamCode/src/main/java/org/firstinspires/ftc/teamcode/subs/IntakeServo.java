@@ -1,8 +1,8 @@
 package org.firstinspires.ftc.teamcode.subs;
 
-import com.arcrobotics.ftclib.command.Command;
-import com.arcrobotics.ftclib.command.InstantCommand;
-import com.arcrobotics.ftclib.command.SubsystemBase;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
@@ -10,22 +10,30 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class IntakeServo extends SubsystemBase {
 
     public static double POSITION_A = 0.0;
-    public static double POSITION_B = 0.6;
+    public static double POSITION_B = 0.2;
 
     private final Servo servo;
     private boolean atB = false;
+    private double lastPosition = Double.NaN;
 
     public IntakeServo(HardwareMap hardwareMap) {
         servo = hardwareMap.get(Servo.class, "servo_intake");
     }
 
+    private void setPositionCached(double pos) {
+        if (pos != lastPosition) {
+            servo.setPosition(pos);
+            lastPosition = pos;
+        }
+    }
+
     public void toA() {
-        servo.setPosition(POSITION_A);
+        setPositionCached(POSITION_A);
         atB = false;
     }
 
     public void toB() {
-        servo.setPosition(POSITION_B);
+        setPositionCached(POSITION_B);
         atB = true;
     }
 

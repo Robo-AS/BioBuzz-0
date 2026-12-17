@@ -1,19 +1,20 @@
 package org.firstinspires.ftc.teamcode.teleops;
 
-import com.arcrobotics.ftclib.command.Command;
-import com.arcrobotics.ftclib.command.InstantCommand;
-import com.arcrobotics.ftclib.command.SequentialCommandGroup;
-import com.arcrobotics.ftclib.command.WaitCommand;
-import com.arcrobotics.ftclib.command.WaitUntilCommand;
-import com.arcrobotics.ftclib.command.button.Trigger;
-import com.arcrobotics.ftclib.gamepad.GamepadEx;
-import com.arcrobotics.ftclib.gamepad.GamepadKeys;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
+import com.seattlesolvers.solverslib.command.WaitCommand;
+import com.seattlesolvers.solverslib.command.WaitUntilCommand;
+import com.seattlesolvers.solverslib.command.button.Trigger;
+import com.seattlesolvers.solverslib.gamepad.GamepadEx;
+import com.seattlesolvers.solverslib.gamepad.GamepadKeys;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.RobotOpMode;
 import org.firstinspires.ftc.teamcode.commands.AutoAimDriveCommand;
 import org.firstinspires.ftc.teamcode.drive.HeadingHold;
+import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.commands.FieldCentricDriveCommand;
 import org.firstinspires.ftc.teamcode.subs.BlockerServo;
 import org.firstinspires.ftc.teamcode.subs.CameraServo;
@@ -34,8 +35,8 @@ public abstract class BaseTeleOp extends RobotOpMode {
     public static long FLYWHEEL_SPINUP_MS = 1000;
     /** Interpolation (ShotTable) OFF for now: fixed shot. Set USE_SHOT_TABLE = true to go back. */
     public static boolean USE_SHOT_TABLE = false;
-    public static double FIXED_RPM = 3800;
-    public static double FIXED_HOOD = 0.48;
+    public static double FIXED_RPM = 3790;
+    public static double FIXED_HOOD = 0.5;
     /** L2 released: run the transfer (feeder) backwards for this long (ms). */
     public static long TRANSFER_REVERSE_MS = 1;
     /** Options resets the pose (auto aim reference) here, for both RED and BLUE. */
@@ -58,6 +59,9 @@ public abstract class BaseTeleOp extends RobotOpMode {
     protected GamepadEx driver;
     protected AutoAimDriveCommand autoAim;
     protected AimDebugTelemetry aimDebug;
+    private boolean resettingOdometry = false;
+    private boolean shootingActive = false;
+    private boolean r2Held = false;
 
     protected abstract Pose startPose();
     protected abstract double goalX();
@@ -112,20 +116,28 @@ public abstract class BaseTeleOp extends RobotOpMode {
                             drive.stop();
                             drive.recalibrateOdometry();
                             resetStartMs[0] = System.currentTimeMillis();
-                            leds.setColor(LedSubsystem.RED);
+                            resettingOdometry = true;
                         }, drive),
                         new WaitUntilCommand(() -> {
                             long t = System.currentTimeMillis() - resetStartMs[0];
                             return t >= 300 && (drive.odometryReady() || t >= 1000);
-                        }),
+                        }) {
+                            { addRequirements(drive); }
+                            @Override public void execute() { drive.stop(); }
+                        },
                         new InstantCommand(() -> {
                             drive.resetPose(RESET_POSE);
                             aimDebug.onPoseReset();
-                            leds.setColor(LedSubsystem.WHITE);
+                            resettingOdometry = false;
                         }, drive)
                 );
         // Heading hold starts OFF every TeleOp (static, so it must be reset here).
         HeadingHold.ENABLED = false;
+        // D-pad L/R trims this static while driving; static values survive into the next OpMode,
+        // so put it back to 180° (aim with the robot's back) at every INIT.
+        MecanumDrive.SHOOTER_HEADING_OFFSET_RAD = Math.toRadians(180);
+        // TeleOp drives ROBOT-centric (stick forward = robot forward), set fresh at every INIT.
+        MecanumDrive.ROBOT_CENTRIC = true;
         if (resetOnY()) {
             driver.getGamepadButton(GamepadKeys.Button.Y).whenPressed(resetOdometry);
             // OPTIONS = heading hold ON <-> OFF (when turned on it holds the current heading)
@@ -137,16 +149,17 @@ public abstract class BaseTeleOp extends RobotOpMode {
             new Trigger(() -> gamepad1.options).whenActive(resetOdometry);
         }
 
+        // X = auto aim toggle
+        driver.getGamepadButton(GamepadKeys.Button.X)
+                .toggleWhenPressed(autoAim);
 
-         driver.getGamepadButton(GamepadKeys.Button.X)
-                 .toggleWhenPressed(autoAim);
-
+        // D-pad L/R = trim shooter heading offset by +-1 deg (robot-relative, so Front & Back match)
         driver.getGamepadButton(GamepadKeys.Button.DPAD_LEFT)
                 .whenPressed(new InstantCommand(() ->
-                        drive.setGoal(drive.mecanum().getGoalX() - 3, drive.mecanum().getGoalY())));
+                        MecanumDrive.SHOOTER_HEADING_OFFSET_RAD += Math.toRadians(1.0)));
         driver.getGamepadButton(GamepadKeys.Button.DPAD_RIGHT)
                 .whenPressed(new InstantCommand(() ->
-                        drive.setGoal(drive.mecanum().getGoalX() + 3, drive.mecanum().getGoalY())));
+                        MecanumDrive.SHOOTER_HEADING_OFFSET_RAD -= Math.toRadians(1.0)));
 
         // R1: Toggle Făraș (se lasă la prima apăsare, se ridică la a doua)
         // Pornește automat și intake-ul pentru fluiditate când e jos
@@ -168,27 +181,34 @@ public abstract class BaseTeleOp extends RobotOpMode {
         driver.getGamepadButton(GamepadKeys.Button.A)
                 .whenPressed(intakeServo.toggleCommand());
 
-        // R2 (hold): [AutoAim DISABLED for now] flywheel ON -> wait FLYWHEEL_SPINUP_MS so it reaches speed ->
-        //            Intake ON + IntakeServo to B + Blocker opens -> Wait 400 -> Feeder ON
-        // release:   everything off, blocker closed, flywheel OFF,
+        // R2 (hold): AutoAim ON + flywheel ON -> wait FLYWHEEL_SPINUP_MS so it reaches speed ->
+        //            Intake ON + IntakeServo down -> Blocker opens -> Wait 400 -> Feeder ON
+        // release:   AutoAim OFF, everything off, blocker closed, flywheel OFF,
         //            Feeder BACKWARDS for TRANSFER_REVERSE_MS, then OFF
-        new Trigger(() -> driver.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER) > AIM_TRIGGER_THRESHOLD)
+        new Trigger(() -> {
+                    double rt = driver.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER);
+                    if (rt > AIM_TRIGGER_THRESHOLD) r2Held = true;
+                    else if (rt < AIM_TRIGGER_THRESHOLD * 0.5) r2Held = false;
+                    return r2Held;
+                })
                 .whenActive(new SequentialCommandGroup(
-                        // new InstantCommand(autoAim::schedule),   // auto aim DISABLED for now
-                        new InstantCommand(() -> shooterSubsystem.setFlywheel(true), shooterSubsystem),
+                        new InstantCommand(autoAim::schedule),
+                        new InstantCommand(() -> {
+                            shootingActive = true;
+                            shooterSubsystem.setFlywheel(true);
+                        }, shooterSubsystem),
                         new WaitCommand(FLYWHEEL_SPINUP_MS),
                         new InstantCommand(() -> intake.setPower(1), intake),
-                        new InstantCommand(intakeServo::toB, intakeServo),
+                        new InstantCommand(() -> setIntakeServoDown(true), intakeServo),
                         new InstantCommand(blockerServo::notblocked, blockerServo),
                         new WaitCommand(400),
-                        new InstantCommand(() -> shooterSubsystem.setFeeder(true), shooterSubsystem),
-
-                        new InstantCommand(() -> leds.setColor(LedSubsystem.VIOLET), leds)
+                        new InstantCommand(() -> shooterSubsystem.setFeeder(true), shooterSubsystem)
                 ))
                 .whenInactive(new SequentialCommandGroup(
-                        // new InstantCommand(autoAim::cancel),   // auto aim DISABLED for now
+                        new InstantCommand(autoAim::cancel),
+                        new InstantCommand(() -> shootingActive = false),
                         new InstantCommand(blockerServo::blocked, blockerServo),
-                        new InstantCommand(intakeServo::toA, intakeServo),
+                        new InstantCommand(() -> setIntakeServoDown(false), intakeServo),
                         new InstantCommand(() -> shooterSubsystem.setFlywheel(false), shooterSubsystem),
                         new InstantCommand(intake::stop, intake),
                         new InstantCommand(() -> shooterSubsystem.setFeederPower(-1.0), shooterSubsystem),
@@ -196,17 +216,16 @@ public abstract class BaseTeleOp extends RobotOpMode {
                         new InstantCommand(() -> shooterSubsystem.setFeeder(false), shooterSubsystem)
                 ));
 
-        // L2 (hold): IntakeServo to B + Intake ON + Feeder ON (blocker stays closed, no flywheel)
-        // release:   IntakeServo to A + Intake OFF + Feeder BACKWARDS for TRANSFER_REVERSE_MS, then OFF
+        // L2 (hold): IntakeServo down + Intake ON + Feeder ON (blocker stays closed, no flywheel)
+        // release:   IntakeServo up + Intake OFF + Feeder BACKWARDS for TRANSFER_REVERSE_MS, then OFF
         new Trigger(() -> driver.getTrigger(GamepadKeys.Trigger.LEFT_TRIGGER) > 0.3)
                 .whenActive(new SequentialCommandGroup(
-                        new InstantCommand(intakeServo::toB, intakeServo),
+                        new InstantCommand(() -> setIntakeServoDown(true), intakeServo),
                         new InstantCommand(() -> intake.setPower(1), intake),
-                        new InstantCommand(() -> shooterSubsystem.setFeeder(true), shooterSubsystem),
-                        new InstantCommand(() -> leds.setColor(LedSubsystem.BLUE), leds)
+                        new InstantCommand(() -> shooterSubsystem.setFeeder(true), shooterSubsystem)
                 ))
                 .whenInactive(new SequentialCommandGroup(
-                        new InstantCommand(intakeServo::toA, intakeServo),
+                        new InstantCommand(() -> setIntakeServoDown(false), intakeServo),
                         new InstantCommand(intake::stop, intake),
                         new InstantCommand(() -> shooterSubsystem.setFeederPower(-1.0), shooterSubsystem),
                         new WaitCommand(TRANSFER_REVERSE_MS),
@@ -238,6 +257,9 @@ public abstract class BaseTeleOp extends RobotOpMode {
 
     @Override
     protected void onStart() {
+        resettingOdometry = false;
+        shootingActive = false;
+        r2Held = false;
         schedule(intakeServo.toACommand());
         blockerServo.blocked();
         shooterSubsystem.setFlywheel(false); // flywheel only runs while R2 is held
@@ -245,7 +267,9 @@ public abstract class BaseTeleOp extends RobotOpMode {
     }
 
     private void updateLeds() {
-        if (autoAim != null && autoAim.isScheduled()) {
+        if (resettingOdometry) {
+            leds.setColor(LedSubsystem.RED);
+        } else if (shootingActive || (autoAim != null && autoAim.isScheduled())) {
             leds.setColor(LedSubsystem.VIOLET);
         } else if (intakeServo != null && intakeServo.isAtB()) {
             leds.setColor(LedSubsystem.BLUE);
@@ -269,7 +293,8 @@ public abstract class BaseTeleOp extends RobotOpMode {
             targetRpm = ShotTable.rpm(pose.x(), pose.y(), goalX(), goalY());
         }
         hood.setPosition(targetHood);
-        shooterSubsystem.updateFlywheelRpm(targetRpm);
+        // Only update the setpoint; ShooterSubsystem.periodic() runs FlywheelPIDF once per loop.
+        shooterSubsystem.setTargetRpm(targetRpm);
     }
 
     @Override

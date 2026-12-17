@@ -1,9 +1,9 @@
 package org.firstinspires.ftc.teamcode.autos.RED;
 
-import com.arcrobotics.ftclib.command.Command;
-import com.arcrobotics.ftclib.command.InstantCommand;
-import com.arcrobotics.ftclib.command.SequentialCommandGroup;
-import com.arcrobotics.ftclib.command.WaitCommand;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
+import com.seattlesolvers.solverslib.command.WaitCommand;
 import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
@@ -41,8 +41,8 @@ public class RedParkOpposite extends RobotOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(58.6, 132.3827, 90);
-    private final Pose path1 = poseFactory.of(7.0251, 121.1452, 90);
-    private final Pose path1Control1 = poseFactory.of(51.7657, 93.185, 0);
+    private final Pose path1 = poseFactory.of(7.0251, 113.1452, 90);
+    private final Pose path1Control1 = poseFactory.of(7, 51, 90);
     public Path path1() {
         return Paths.curve(start, path1Control1, path1).constant(path1);
     }

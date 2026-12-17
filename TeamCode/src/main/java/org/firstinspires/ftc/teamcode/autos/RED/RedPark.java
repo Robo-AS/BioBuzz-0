@@ -1,9 +1,9 @@
-package org.firstinspires.ftc.teamcode.autos.BLUE;
+package org.firstinspires.ftc.teamcode.autos.RED;
 
-import com.arcrobotics.ftclib.command.Command;
-import com.arcrobotics.ftclib.command.InstantCommand;
-import com.arcrobotics.ftclib.command.SequentialCommandGroup;
-import com.arcrobotics.ftclib.command.WaitCommand;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
+import com.seattlesolvers.solverslib.command.WaitCommand;
 import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
@@ -26,7 +26,7 @@ public class RedPark extends RobotOpMode {
     public static double DRIVE_SPEED = 1;
     public static long FLYWHEEL_WAIT_MS = 2500; // Așteaptă 2.5 secunde ca flywheel-ul să ajungă la turație maximă
     public static long SHOOT_WAIT_MS = 2200;
-    public static double HOOD_POSITION = 0.47;
+    public static double HOOD_POSITION = 0.5;
     public static double FLYWHEEL_RPM = 3800;
 
     private FollowerSubsystem follower;
@@ -40,12 +40,9 @@ public class RedPark extends RobotOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(53.596, 9.823, 270);
-    private final Pose path1Pose = poseFactory.of(57.1771, 22.6593, 270);
+    private final Pose start = poseFactory.of(56.596, 7.823, 270);
     private final Pose point2Pose = poseFactory.of(10.7978, 94.2124, 270);
-    private final Pose point2Control1 = poseFactory.of(7.5, 58.2019, 180);
-
-
+    private final Pose point2Control1 = poseFactory.of(7.5, 58.2019, 270);
 
     public Path path2() {
         return Paths.curve(start, point2Control1, point2Pose).constant(point2Pose);
@@ -61,7 +58,7 @@ public class RedPark extends RobotOpMode {
         return new SequentialCommandGroup(
                 new InstantCommand(intakeServo::toB, intakeServo),
                 new InstantCommand(blocker::notblocked, blocker),
-                new WaitCommand(1500),
+                new WaitCommand(2000),
                 new InstantCommand(() -> shooter.setFeeder(true), shooter),
                 new InstantCommand(() -> intake.setPower(1.0), intake),
                 new WaitCommand(SHOOT_WAIT_MS),

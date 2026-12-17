@@ -1,6 +1,6 @@
 package org.firstinspires.ftc.teamcode.drive;
 
-import com.arcrobotics.ftclib.gamepad.GamepadEx;
+import com.seattlesolvers.solverslib.gamepad.GamepadEx;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -359,7 +359,9 @@ public class MecanumDrive {
 
     public void aimTelemetry(Telemetry telemetry, double x, double y, double headingRadians) {
         telemetry.addLine("---AUTO AIM---");
+        telemetry.addData("Pose (X, Y)", "%.1f, %.1f", x, y);
         telemetry.addData("Goal", "%.1f, %.1f", goalX, goalY);
+        telemetry.addData("Shooter offset (deg)", "%.1f", Math.toDegrees(SHOOTER_HEADING_OFFSET_RAD));
         telemetry.addData("Target heading (deg)", Math.toDegrees(headingToGoal(x, y)));
         telemetry.addData("Current heading (deg)", Math.toDegrees(headingRadians));
         telemetry.addData("Error (deg)",

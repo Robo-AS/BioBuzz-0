@@ -1,9 +1,9 @@
 package org.firstinspires.ftc.teamcode.autos.BLUE;
 
-import com.arcrobotics.ftclib.command.Command;
-import com.arcrobotics.ftclib.command.InstantCommand;
-import com.arcrobotics.ftclib.command.SequentialCommandGroup;
-import com.arcrobotics.ftclib.command.WaitCommand;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
+import com.seattlesolvers.solverslib.command.WaitCommand;
 import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
@@ -26,7 +26,7 @@ public class BluePark extends RobotOpMode {
     public static double DRIVE_SPEED = 1;
     public static long FLYWHEEL_WAIT_MS = 2500; // Așteaptă 2.5 secunde ca flywheel-ul să ajungă la turație maximă
     public static long SHOOT_WAIT_MS = 2200;
-    public static double HOOD_POSITION = 0.47;
+    public static double HOOD_POSITION = 0.5;
     public static double FLYWHEEL_RPM = 3800;
 
     private FollowerSubsystem follower;
