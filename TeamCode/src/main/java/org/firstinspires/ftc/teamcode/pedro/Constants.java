@@ -35,7 +35,9 @@ public final class Constants {
 
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set("pinpoint");
-        c.resetMode.set(PinpointLocalizer.ResetMode.NONE);
+        // Every INIT starts fresh: zero the Pinpoint AND recalibrate its IMU (robot must be still at INIT).
+        // Was NONE, which let a bad IMU state survive from one OpMode into the next.
+        c.resetMode.set(PinpointLocalizer.ResetMode.RESET_AND_RECALIBRATE_IMU);
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
         c.xPodOffset.set(1.8933607086421935);
         c.yPodOffset.set(-3.876790024164155);

@@ -14,17 +14,16 @@ public class DriveSubsystem extends SubsystemBase {
     private final MecanumDrive mecanum;
     private final FollowerSubsystem localizer;
     private final HeadingHold headingHold = new HeadingHold();
-    private final GoBildaPinpointDriver pinpoint; // same device Pedro uses ("pinpoint")
 
     public DriveSubsystem(HardwareMap hardwareMap, FollowerSubsystem localizer) {
         this.localizer = localizer;
         this.mecanum = new MecanumDrive(hardwareMap);
-        this.pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, "pinpoint");
     }
 
     public MecanumDrive mecanum() { return mecanum; }
     public HeadingHold headingHold() { return headingHold; }
     public Pose pose() { return localizer.pose(); }
+    public FollowerSubsystem localizer() { return localizer; }
 
     public void setGoal(double x, double y) {
         mecanum.setGoal(x, y);
@@ -50,15 +49,20 @@ public class DriveSubsystem extends SubsystemBase {
      * The robot MUST be completely still for ~0.25 s afterwards. Call resetPose() once it's READY.
      */
     public void recalibrateOdometry() {
-        if (pinpoint != null) pinpoint.resetPosAndIMU();
+        GoBildaPinpointDriver pinpoint = localizer.pinpoint();
+        if (pinpoint == null) return;
+        localizer.configurePinpoint(); // re-send every setting, in case one got lost/corrupted
+        pinpoint.resetPosAndIMU();
     }
 
     /** True when the Pinpoint finished calibrating (or if it can't be read directly). */
     public boolean odometryReady() {
+        GoBildaPinpointDriver pinpoint = localizer.pinpoint();
         return pinpoint == null || pinpoint.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY;
     }
 
     public String odometryStatus() {
+        GoBildaPinpointDriver pinpoint = localizer.pinpoint();
         return pinpoint == null ? "?" : pinpoint.getDeviceStatus().toString();
     }
 

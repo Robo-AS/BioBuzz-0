@@ -35,7 +35,7 @@ public abstract class BaseTeleOp extends RobotOpMode {
     /** Interpolation (ShotTable) OFF for now: fixed shot. Set USE_SHOT_TABLE = true to go back. */
     public static boolean USE_SHOT_TABLE = false;
     public static double FIXED_RPM = 3800;
-    public static double FIXED_HOOD = 0.47;
+    public static double FIXED_HOOD = 0.48;
     /** L2 released: run the transfer (feeder) backwards for this long (ms). */
     public static long TRANSFER_REVERSE_MS = 1;
     /** Options resets the pose (auto aim reference) here, for both RED and BLUE. */
@@ -57,6 +57,7 @@ public abstract class BaseTeleOp extends RobotOpMode {
     public static boolean INTAKE_DOWN_IS_B = true;
     protected GamepadEx driver;
     protected AutoAimDriveCommand autoAim;
+    protected AimDebugTelemetry aimDebug;
 
     protected abstract Pose startPose();
     protected abstract double goalX();
@@ -98,6 +99,7 @@ public abstract class BaseTeleOp extends RobotOpMode {
         leds.setColor(LedSubsystem.GREEN);
 
         autoAim = new AutoAimDriveCommand(drive, driver);
+        aimDebug = new AimDebugTelemetry(drive);
         drive.setDefaultCommand(createDefaultDriveCommand());
 
         // Y = full odometry reset (OPTIONS in the Shooter Tuner) (like restarting the robot). Robot must be ON (132, 9, 90)
@@ -118,6 +120,7 @@ public abstract class BaseTeleOp extends RobotOpMode {
                         }),
                         new InstantCommand(() -> {
                             drive.resetPose(RESET_POSE);
+                            aimDebug.onPoseReset();
                             leds.setColor(LedSubsystem.WHITE);
                         }, drive)
                 );
@@ -134,9 +137,9 @@ public abstract class BaseTeleOp extends RobotOpMode {
             new Trigger(() -> gamepad1.options).whenActive(resetOdometry);
         }
 
-        // X = auto aim toggle -- DISABLED for now
-        // driver.getGamepadButton(GamepadKeys.Button.X)
-        //         .toggleWhenPressed(autoAim);
+
+         driver.getGamepadButton(GamepadKeys.Button.X)
+                 .toggleWhenPressed(autoAim);
 
         driver.getGamepadButton(GamepadKeys.Button.DPAD_LEFT)
                 .whenPressed(new InstantCommand(() ->
@@ -274,30 +277,7 @@ public abstract class BaseTeleOp extends RobotOpMode {
         if (useAutomaticShooting()) updateAutomaticShooting();
         updateLeds();
 
-        Pose pose = drive.pose();
-        boolean aiming = autoAim.isScheduled();
-        double dist = ShotTable.distance(pose.x(), pose.y(), goalX(), goalY());
-
-        telemetry.addData("Auto aim", aiming);
-        telemetry.addData("Odometry", drive.odometryStatus());
-        telemetry.addData("Motor direction fixes", drive.mecanum().directionFixes);
-        telemetry.addData("Heading hold", HeadingHold.ENABLED ? "ON (OPTIONS = off)" : "OFF (OPTIONS = on)");
-        telemetry.addData("Distance to goal", "%.1f in  (%s side table)", dist, ShotTable.sideName(pose.y(), goalY()));
-        telemetry.addData("Hood", "%.3f%s", USE_SHOT_TABLE ? ShotTable.hood(pose.x(), pose.y(), goalX(), goalY()) : FIXED_HOOD,
-                USE_SHOT_TABLE ? " (table)" : " (fixed)");
-        telemetry.addData("Target RPM", "%.0f%s", USE_SHOT_TABLE ? ShotTable.rpm(pose.x(), pose.y(), goalX(), goalY()) : FIXED_RPM,
-                USE_SHOT_TABLE ? " (table)" : " (fixed)");
-        telemetry.addData("Actual RPM", "%.0f", shooterSubsystem.getActualRpm());
-        telemetry.addData("Camera servo", camera.isConfigured()
-                ? String.format("%.3f", camera.getPosition())
-                : "NOT in config (add a Servo named \"camera\")");
-
-        if (!aiming) {
-            telemetry.addData("Hold error (deg)", Math.toDegrees(drive.headingHold().lastError()));
-        }
-
-        drive.mecanum().aimTelemetry(telemetry, pose.x(), pose.y(), pose.heading());
-
-        faras.telemetry(telemetry);
+        // ONLY the auto aim debug telemetry (see AimDebugTelemetry for what each line means).
+        aimDebug.update(telemetry, autoAim.isScheduled());
     }
 }

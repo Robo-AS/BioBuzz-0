@@ -19,6 +19,7 @@ public class HeadingHold {
     private long settleStartNs;
     private boolean wasManualTurn;
     private double lastError;
+    private double lastTurn;
 
     /** Start a fresh settle period (on drive start, after auto aim, after a pose reset). */
     public void reset() {
@@ -60,9 +61,11 @@ public class HeadingHold {
 
         wasManualTurn = manualTurn;
         lastError = MecanumDrive.angleWrap(heldHeading - heading);
+        lastTurn = turnPower;
         return turnPower;
     }
 
     public double heldHeading() { return heldHeading; }
     public double lastError() { return lastError; }
+    public double lastTurn() { return lastTurn; }
 }

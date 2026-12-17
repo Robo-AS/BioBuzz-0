@@ -28,7 +28,7 @@ public class MecanumDrive {
     /** true = ROBOT-centric driving (stick forward = robot forward). Auto aim still uses the real heading to turn. */
     public static boolean ROBOT_CENTRIC = true;
     /** Robot centric: FORWARD speed is scaled to this (full stick = 0.6). Backward, strafe and turn stay at 1.0. */
-    public static double MAX_FORWARD_POWER = 0.6;
+    public static double MAX_FORWARD_POWER = 1;
 
     public static double AIM_TOLERANCE_RAD = Math.toRadians(1.0);
     public static double AIM_TURN_SIGN = 1.0;       // +1 = correct for this drivetrain. -1 makes auto aim AND heading hold turn away and shake
@@ -36,6 +36,14 @@ public class MecanumDrive {
 
     private double goalX = 0, goalY = 0;
     private double lastAimError = 0;
+    /** Big turns: once a direction is picked (+1 CCW / -1 CW) it's kept until the error is small. 0 = none. */
+    private int committedAimDir = 0;
+    /** Debug: turn power sent to the wheels last loop (+ = CCW), and auto aim's own output. */
+    public double lastTurnCommand = 0;
+    public double lastAimOutput = 0;
+    public int committedAimDir() { return committedAimDir; }
+    public static double AIM_COMMIT_RAD = Math.toRadians(120); // above this error the turn direction is locked
+    public static double AIM_COMMIT_SLACK_RAD = Math.toRadians(25); // how far past 180° the lock may hold
     private long lastAimTimeNs = 0;
     private boolean aimWasActive = false;
     public boolean aimedAtGoal = false;
@@ -181,6 +189,7 @@ public class MecanumDrive {
         double x = addons(gamepad.getLeftY()) * reverse;
         double y = addons(-gamepad.getLeftX()) * reverse;
         double r = Math.max(-1.0, Math.min(1.0, turnPower));
+        lastTurnCommand = r;
 
         // Robot centric = the math below with a FIXED 90° heading (the start heading), so the stick
         // is never rotated by the real heading. Gives exactly the same motor mix as teleop() below.
@@ -253,6 +262,23 @@ public class MecanumDrive {
         }
         double error = angleWrap(headingToGoal(x, y) - headingRadians);
 
+        // Near 180° "left" and "right" are equally short and the wrapped error flips between
+        // +179° and -179° on tiny heading wobbles -> full power one way, then the other (rough shaking).
+        // Fix: on a big turn, pick a direction once and keep it until the error is small again.
+        if (Math.abs(error) > AIM_COMMIT_RAD) {
+            if (committedAimDir == 0) {
+                committedAimDir = error >= 0 ? 1 : -1;
+            } else if (Math.signum(error) != committedAimDir) {
+                double committed = error + committedAimDir * 2 * Math.PI; // same angle, the committed way round
+                // Only a few degrees past 180 is wobble. Much further means the robot is turning AWAY
+                // (bad heading) -> drop the lock instead of spinning forever the committed way.
+                if (Math.abs(committed) < Math.PI + AIM_COMMIT_SLACK_RAD) error = committed;
+                else committedAimDir = error >= 0 ? 1 : -1;
+            }
+        } else {
+            committedAimDir = 0;
+        }
+
         long now = System.nanoTime();
         double derivative = 0;
         if (aimWasActive && lastAimTimeNs != 0) {
@@ -264,12 +290,13 @@ public class MecanumDrive {
         aimWasActive = true;
 
         aimedAtGoal = Math.abs(error) < AIM_TOLERANCE_RAD;
-        if (aimedAtGoal) return 0;
+        if (aimedAtGoal) { lastAimOutput = 0; return 0; }
 
         double out = AIM_KP * error + AIM_KD * derivative;
         out += Math.signum(error) * AIM_KS;
         out = Math.max(-AIM_MAX_POWER, Math.min(AIM_MAX_POWER, out));
-        return out * AIM_TURN_SIGN;
+        lastAimOutput = out * AIM_TURN_SIGN;
+        return lastAimOutput;
     }
 
     /** Called when auto-aim is released so the D term doesn't use stale data. */
@@ -278,6 +305,7 @@ public class MecanumDrive {
         aimedAtGoal = false;
         lastAimTimeNs = 0;
         lastAimError = 0;
+        committedAimDir = 0;
     }
 
     // ---------------- Robot centric ----------------
