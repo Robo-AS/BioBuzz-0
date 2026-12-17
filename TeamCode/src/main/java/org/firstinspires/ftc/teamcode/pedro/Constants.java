@@ -63,6 +63,7 @@ public final class Constants {
                 c.brake.set(Controller.proportionalFeedforward(0.011588310859951892));
 
                 c.headingFeedback.set(Controller.proportional(2.0750606153797313));
+                c.headingDriveRatio.set(0.8);
                 c.headingBrakeCoefficients.set(Vector2D.cartesian(0.0442202889145124, 0.0030021938404393286));
 
                 c.linearBrakeCoefficients.set(Matrix.diag(0.050178201636501864, 0.06761673707017683));
@@ -72,6 +73,10 @@ public final class Constants {
                 c.maxAchievableStrafeVelocity.set(66.314134814283);
                 c.naturalForwardDeceleration.set(31.954026140891106);
                 c.naturalStrafeDeceleration.set(54.60707909812526);
+
+                // Keep active braking (~12" before endpoint) instead of coasting early;
+                // increase maxBrakingPower so short/medium moves still stop cleanly.
+                c.maxBrakingPower.set(0.45);
             }
     );
 

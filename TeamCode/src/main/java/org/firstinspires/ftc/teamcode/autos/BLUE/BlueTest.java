@@ -135,23 +135,29 @@ public class BlueTest extends RobotOpMode {
 
     public Command autoRoutine() {
         return new SequentialCommandGroup(
-                step("1 path1 + shoot", new SequentialCommandGroup(follow(path1()), shootSequence())),
+                step("1 path1 + shoot", new SequentialCommandGroup(
+                        follow(path1())
+                        // , shootSequence()
+                )),
                 step("2 path2", follow(path2())),
-                step("3 path3 pick", pickWithIntake(path3(), 300)),
+                step("3 path3 pick", follow(path3())), // pickWithIntake(path3(), 300)
                 step("4 path4 (83,20) + shoot + faras down", new SequentialCommandGroup(
-                        follow(path4()),
-                        shootSequence(),
-                        new InstantCommand(faras::toggle, faras),
-                        new WaitCommand(500)
+                        follow(path4())
+                        // , shootSequence(),
+                        // new InstantCommand(faras::toggle, faras),
+                        // new WaitCommand(500)
                 )),
                 step("5 path5 (94,17) + faras up", new SequentialCommandGroup(
-                        follow(path5()),
-                        new InstantCommand(faras::toggle, faras),
-                        new WaitCommand(500)
+                        follow(path5())
+                        // , new InstantCommand(faras::toggle, faras),
+                        // new WaitCommand(500)
                 )),
                 step("6 path6 (83,20)", follow(path6())),
                 step("7 path7 (122,94)", follow(path7())),
-                step("8 path8 + shoot", new SequentialCommandGroup(follow(path8()), shootSequence())),
+                step("8 path8 + shoot", new SequentialCommandGroup(
+                        follow(path8())
+                        // , shootSequence()
+                )),
                 step("9 path9 park", follow(path9())),
                 step("done", new InstantCommand())
         );
