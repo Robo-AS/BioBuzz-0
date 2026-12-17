@@ -26,7 +26,7 @@ public class MecanumDrive {
     public static double AIM_KS = 0.06;             // minimum power to overcome friction
     public static double AIM_MAX_POWER = 0.8;
     /** true = ROBOT-centric driving (stick forward = robot forward). Auto aim still uses the real heading to turn. */
-    public static boolean ROBOT_CENTRIC = true;
+    public static boolean ROBOT_CENTRIC = false;
     /** Robot centric: FORWARD speed is scaled to this (full stick = 0.6). Backward, strafe and turn stay at 1.0. */
     public static double MAX_FORWARD_POWER = 1;
 
@@ -36,6 +36,7 @@ public class MecanumDrive {
 
     private double goalX = 0, goalY = 0;
     private double lastAimError = 0;
+    private double filteredAimDerivative = 0;
     private long lastAimTimeNs = 0;
     private boolean aimWasActive = false;
     public boolean aimedAtGoal = false;
@@ -254,20 +255,28 @@ public class MecanumDrive {
         double error = angleWrap(headingToGoal(x, y) - headingRadians);
 
         long now = System.nanoTime();
-        double derivative = 0;
         if (aimWasActive && lastAimTimeNs != 0) {
             double dt = (now - lastAimTimeNs) / 1e9;
-            if (dt > 1e-4) derivative = angleWrap(error - lastAimError) / dt;
+            if (dt > 1e-4) {
+                double rawDerivative = angleWrap(error - lastAimError) / dt;
+                filteredAimDerivative = 0.7 * filteredAimDerivative + 0.3 * rawDerivative;
+            }
         }
         lastAimError = error;
         lastAimTimeNs = now;
         aimWasActive = true;
 
-        aimedAtGoal = Math.abs(error) < AIM_TOLERANCE_RAD;
-        if (aimedAtGoal) return 0;
+        if (aimedAtGoal) {
+            if (Math.abs(error) <= AIM_TOLERANCE_RAD * 2.0) return 0;
+            aimedAtGoal = false;
+        } else if (Math.abs(error) < AIM_TOLERANCE_RAD) {
+            aimedAtGoal = true;
+            return 0;
+        }
 
-        double out = AIM_KP * error + AIM_KD * derivative;
-        out += Math.signum(error) * AIM_KS;
+        double ksScale = Math.min(1.0, Math.abs(error) / Math.toRadians(3.0));
+        double out = AIM_KP * error + AIM_KD * filteredAimDerivative;
+        out += Math.signum(error) * AIM_KS * ksScale;
         out = Math.max(-AIM_MAX_POWER, Math.min(AIM_MAX_POWER, out));
         return out * AIM_TURN_SIGN;
     }
@@ -278,6 +287,7 @@ public class MecanumDrive {
         aimedAtGoal = false;
         lastAimTimeNs = 0;
         lastAimError = 0;
+        filteredAimDerivative = 0;
     }
 
     // ---------------- Robot centric ----------------
@@ -331,7 +341,9 @@ public class MecanumDrive {
 
     public void aimTelemetry(Telemetry telemetry, double x, double y, double headingRadians) {
         telemetry.addLine("---AUTO AIM---");
+        telemetry.addData("Pose (X, Y)", "%.1f, %.1f", x, y);
         telemetry.addData("Goal", "%.1f, %.1f", goalX, goalY);
+        telemetry.addData("Shooter offset (deg)", "%.1f", Math.toDegrees(SHOOTER_HEADING_OFFSET_RAD));
         telemetry.addData("Target heading (deg)", Math.toDegrees(headingToGoal(x, y)));
         telemetry.addData("Current heading (deg)", Math.toDegrees(headingRadians));
         telemetry.addData("Error (deg)",

@@ -14,6 +14,7 @@ import com.pedropathing.math.Pose;
 import org.firstinspires.ftc.teamcode.RobotOpMode;
 import org.firstinspires.ftc.teamcode.commands.AutoAimDriveCommand;
 import org.firstinspires.ftc.teamcode.drive.HeadingHold;
+import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.commands.FieldCentricDriveCommand;
 import org.firstinspires.ftc.teamcode.subs.BlockerServo;
 import org.firstinspires.ftc.teamcode.subs.CameraServo;
@@ -59,6 +60,7 @@ public abstract class BaseTeleOp extends RobotOpMode {
     protected AutoAimDriveCommand autoAim;
     private boolean resettingOdometry = false;
     private boolean shootingActive = false;
+    private boolean r2Held = false;
 
     protected abstract Pose startPose();
     protected abstract double goalX();
@@ -117,7 +119,10 @@ public abstract class BaseTeleOp extends RobotOpMode {
                         new WaitUntilCommand(() -> {
                             long t = System.currentTimeMillis() - resetStartMs[0];
                             return t >= 300 && (drive.odometryReady() || t >= 1000);
-                        }),
+                        }) {
+                            { addRequirements(drive); }
+                            @Override public void execute() { drive.stop(); }
+                        },
                         new InstantCommand(() -> {
                             drive.resetPose(RESET_POSE);
                             resettingOdometry = false;
@@ -136,16 +141,17 @@ public abstract class BaseTeleOp extends RobotOpMode {
             new Trigger(() -> gamepad1.options).whenActive(resetOdometry);
         }
 
-        // X = auto aim toggle -- DISABLED for now
-        // driver.getGamepadButton(GamepadKeys.Button.X)
-        //         .toggleWhenPressed(autoAim);
+        // X = auto aim toggle
+        driver.getGamepadButton(GamepadKeys.Button.X)
+                .toggleWhenPressed(autoAim);
 
+        // D-pad L/R = trim shooter heading offset by +-1 deg (robot-relative, so Front & Back match)
         driver.getGamepadButton(GamepadKeys.Button.DPAD_LEFT)
                 .whenPressed(new InstantCommand(() ->
-                        drive.setGoal(drive.mecanum().getGoalX() - 3, drive.mecanum().getGoalY())));
+                        MecanumDrive.SHOOTER_HEADING_OFFSET_RAD += Math.toRadians(1.0)));
         driver.getGamepadButton(GamepadKeys.Button.DPAD_RIGHT)
                 .whenPressed(new InstantCommand(() ->
-                        drive.setGoal(drive.mecanum().getGoalX() + 3, drive.mecanum().getGoalY())));
+                        MecanumDrive.SHOOTER_HEADING_OFFSET_RAD -= Math.toRadians(1.0)));
 
         // R1: Toggle Făraș (se lasă la prima apăsare, se ridică la a doua)
         // Pornește automat și intake-ul pentru fluiditate când e jos
@@ -167,13 +173,18 @@ public abstract class BaseTeleOp extends RobotOpMode {
         driver.getGamepadButton(GamepadKeys.Button.A)
                 .whenPressed(intakeServo.toggleCommand());
 
-        // R2 (hold): [AutoAim DISABLED for now] flywheel ON -> wait FLYWHEEL_SPINUP_MS so it reaches speed ->
+        // R2 (hold): AutoAim ON + flywheel ON -> wait FLYWHEEL_SPINUP_MS so it reaches speed ->
         //            Intake ON + IntakeServo down -> Blocker opens -> Wait 400 -> Feeder ON
-        // release:   everything off, blocker closed, flywheel OFF,
+        // release:   AutoAim OFF, everything off, blocker closed, flywheel OFF,
         //            Feeder BACKWARDS for TRANSFER_REVERSE_MS, then OFF
-        new Trigger(() -> driver.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER) > AIM_TRIGGER_THRESHOLD)
+        new Trigger(() -> {
+                    double rt = driver.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER);
+                    if (rt > AIM_TRIGGER_THRESHOLD) r2Held = true;
+                    else if (rt < AIM_TRIGGER_THRESHOLD * 0.5) r2Held = false;
+                    return r2Held;
+                })
                 .whenActive(new SequentialCommandGroup(
-                        // new InstantCommand(autoAim::schedule),   // auto aim DISABLED for now
+                        new InstantCommand(autoAim::schedule),
                         new InstantCommand(() -> {
                             shootingActive = true;
                             shooterSubsystem.setFlywheel(true);
@@ -186,7 +197,7 @@ public abstract class BaseTeleOp extends RobotOpMode {
                         new InstantCommand(() -> shooterSubsystem.setFeeder(true), shooterSubsystem)
                 ))
                 .whenInactive(new SequentialCommandGroup(
-                        // new InstantCommand(autoAim::cancel),   // auto aim DISABLED for now
+                        new InstantCommand(autoAim::cancel),
                         new InstantCommand(() -> shootingActive = false),
                         new InstantCommand(blockerServo::blocked, blockerServo),
                         new InstantCommand(() -> setIntakeServoDown(false), intakeServo),
@@ -240,6 +251,7 @@ public abstract class BaseTeleOp extends RobotOpMode {
     protected void onStart() {
         resettingOdometry = false;
         shootingActive = false;
+        r2Held = false;
         schedule(intakeServo.toACommand());
         blockerServo.blocked();
         shooterSubsystem.setFlywheel(false); // flywheel only runs while R2 is held
@@ -286,22 +298,17 @@ public abstract class BaseTeleOp extends RobotOpMode {
         boolean aiming = autoAim.isScheduled();
         double dist = ShotTable.distance(pose.x(), pose.y(), goalX(), goalY());
 
-        telemetry.addData("Auto aim", aiming);
         telemetry.addData("Odometry", drive.odometryStatus());
-        telemetry.addData("Motor direction fixes", drive.mecanum().directionFixes);
-        telemetry.addData("Heading hold", HeadingHold.ENABLED ? "ON (OPTIONS = off)" : "OFF (OPTIONS = on)");
-        telemetry.addData("Distance to goal", "%.1f in  (%s side table)", dist, ShotTable.sideName(pose.y(), goalY()));
-        telemetry.addData("Hood", "%.3f%s", USE_SHOT_TABLE ? ShotTable.hood(pose.x(), pose.y(), goalX(), goalY()) : FIXED_HOOD,
-                USE_SHOT_TABLE ? " (table)" : " (fixed)");
-        telemetry.addData("Target RPM", "%.0f%s", USE_SHOT_TABLE ? ShotTable.rpm(pose.x(), pose.y(), goalX(), goalY()) : FIXED_RPM,
-                USE_SHOT_TABLE ? " (table)" : " (fixed)");
-        telemetry.addData("Actual RPM", "%.0f", shooterSubsystem.getActualRpm());
-        telemetry.addData("Camera servo", camera.isConfigured()
-                ? String.format("%.3f", camera.getPosition())
-                : "NOT in config (add a Servo named \"camera\")");
+        telemetry.addData("Auto aim", "%s  |  Fixes: %d  |  Hold: %s",
+                aiming, drive.mecanum().directionFixes, HeadingHold.ENABLED ? "ON" : "OFF");
+        telemetry.addData("Distance", "%.1f in (%s)", dist, ShotTable.sideName(pose.y(), goalY()));
+        telemetry.addData("Shooter", "RPM %.0f / %.0f  Hood %.3f",
+                shooterSubsystem.getActualRpm(),
+                USE_SHOT_TABLE ? ShotTable.rpm(pose.x(), pose.y(), goalX(), goalY()) : FIXED_RPM,
+                USE_SHOT_TABLE ? ShotTable.hood(pose.x(), pose.y(), goalX(), goalY()) : FIXED_HOOD);
 
         if (!aiming) {
-            telemetry.addData("Hold error (deg)", Math.toDegrees(drive.headingHold().lastError()));
+            telemetry.addData("Hold error (deg)", "%.1f", Math.toDegrees(drive.headingHold().lastError()));
         }
 
         drive.mecanum().aimTelemetry(telemetry, pose.x(), pose.y(), pose.heading());
