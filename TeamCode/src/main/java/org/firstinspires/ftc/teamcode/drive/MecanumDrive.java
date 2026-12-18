@@ -26,7 +26,7 @@ public class MecanumDrive {
     public static double AIM_KS = 0.06;             // minimum power to overcome friction
     public static double AIM_MAX_POWER = 0.8;
     /** true = ROBOT-centric driving (stick forward = robot forward). Auto aim still uses the real heading to turn. */
-    public static boolean ROBOT_CENTRIC = true;
+    public static boolean ROBOT_CENTRIC = false;
     /** Robot centric: FORWARD speed is scaled to this (full stick = 0.6). Backward, strafe and turn stay at 1.0. */
     public static double MAX_FORWARD_POWER = 1;
 

@@ -136,8 +136,8 @@ public abstract class BaseTeleOp extends RobotOpMode {
         // D-pad L/R trims this static while driving; static values survive into the next OpMode,
         // so put it back to 180° (aim with the robot's back) at every INIT.
         MecanumDrive.SHOOTER_HEADING_OFFSET_RAD = Math.toRadians(180);
-        // TeleOp drives ROBOT-centric (stick forward = robot forward), set fresh at every INIT.
-        MecanumDrive.ROBOT_CENTRIC = true;
+        // TeleOp drives FIELD-centric (stick forward = away from the driver), set fresh at every INIT.
+        MecanumDrive.ROBOT_CENTRIC = false;
         if (resetOnY()) {
             driver.getGamepadButton(GamepadKeys.Button.Y).whenPressed(resetOdometry);
             // OPTIONS = heading hold ON <-> OFF (when turned on it holds the current heading)
